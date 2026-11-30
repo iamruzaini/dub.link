@@ -68,7 +68,15 @@ export const GET = async (req: Request) => {
           ...(domain && key
             ? {
                 links: {
-                  select: { id: true },
+                  select: {
+                    id: true,
+                    dashboard: {
+                      select: {
+                        id: true,
+                        password: true,
+                      },
+                    },
+                  },
                   where: {
                     domain,
                     key,
@@ -90,7 +98,15 @@ export const GET = async (req: Request) => {
 
       workspace = folder.project;
 
-      if ("links" in folder && folder.links?.length) link = folder.links[0];
+      if ("links" in folder && folder.links?.length) {
+        link = folder.links[0];
+
+        // A link can have its own dashboard password. Check it here too, because this
+        // path would otherwise return that link's analytics without the check.
+        if (link.dashboard) {
+          await assertDashboardPassword(link.dashboard);
+        }
+      }
     } else {
       // Link
       demoLink = DUB_DEMO_LINKS.find(

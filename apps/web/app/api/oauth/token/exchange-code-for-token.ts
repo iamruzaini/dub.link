@@ -2,12 +2,12 @@ import { DubApiError } from "@/lib/api/errors";
 import { OAUTH_CONFIG } from "@/lib/api/oauth/constants";
 import { createToken, generateCodeChallengeHash } from "@/lib/api/oauth/utils";
 import { hashToken } from "@/lib/auth";
+import { tokenCache } from "@/lib/auth/token-cache";
 import { installIntegration } from "@/lib/integrations/install";
 import { generateRandomName } from "@/lib/names";
 import { prisma } from "@/lib/prisma";
 import { timingSafeCompare } from "@/lib/webhook/timing-safe-compare";
 import { authCodeExchangeSchema } from "@/lib/zod/schemas/oauth";
-import { waitUntil } from "@vercel/functions";
 import { NextRequest } from "next/server";
 import * as z from "zod/v4";
 
@@ -215,19 +215,30 @@ export const exchangeAuthCodeForToken = async (
     },
   });
 
-  waitUntil(
-    Promise.all([
-      // Remove all existing tokens for this client
-      prisma.restrictedToken.deleteMany({
-        where: {
-          installationId: installation.id,
-          id: {
-            not: restrictedToken.id,
-          },
-        },
-      }),
-    ]),
-  );
+  // Remove the installation's other tokens, and drop their cached copies so they stop
+  // working now. Read the hashes first, because the rows are gone after the delete.
+  const staleTokens = await prisma.restrictedToken.findMany({
+    where: {
+      installationId: installation.id,
+      id: {
+        not: restrictedToken.id,
+      },
+    },
+    select: { hashedKey: true },
+  });
+
+  await prisma.restrictedToken.deleteMany({
+    where: {
+      installationId: installation.id,
+      id: {
+        not: restrictedToken.id,
+      },
+    },
+  });
+
+  await tokenCache.deleteMany({
+    hashedKeys: staleTokens.map((token) => token.hashedKey),
+  });
 
   // https://www.oauth.com/oauth2-servers/access-tokens/access-token-response/
   return {

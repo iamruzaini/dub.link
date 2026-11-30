@@ -16,6 +16,16 @@ import { nanoid, R2_URL } from "@dub/utils";
 import { waitUntil } from "@vercel/functions";
 import { NextResponse } from "next/server";
 
+// Avatars this route persists live under the customer's own prefix. Only objects
+// under that prefix may be referenced or deleted here. Other R2 objects belong to
+// other records, for example another workspace's logo.
+const isR2Object = (url: string) => url.startsWith(`${R2_URL}/`);
+
+const isOwnStoredAvatar = (
+  url: string | null | undefined,
+  customerId: string,
+): url is string => !!url && url.startsWith(`${R2_URL}/customers/${customerId}/`);
+
 // GET /api/customers/:id – Get a customer by ID
 export const GET = withWorkspace(
   async ({ workspace, params, searchParams }) => {
@@ -74,6 +84,13 @@ export const PATCH = withWorkspace(
 
     const oldCustomerAvatar = customer.avatar;
 
+    if (avatar && isR2Object(avatar) && !isOwnStoredAvatar(avatar, customer.id)) {
+      throw new DubApiError({
+        code: "bad_request",
+        message: "The avatar URL is not a valid avatar for this customer.",
+      });
+    }
+
     // we need to persist the customer avatar to R2 if:
     // 1. it's different from the old avatar
     // 2. it's not stored in R2 already
@@ -113,7 +130,7 @@ export const PATCH = withWorkspace(
               },
             })
             .then(() => {
-              if (oldCustomerAvatar && isStored(oldCustomerAvatar)) {
+              if (isOwnStoredAvatar(oldCustomerAvatar, customer.id)) {
                 storage.delete({
                   key: oldCustomerAvatar.replace(`${R2_URL}/`, ""),
                 });
@@ -178,7 +195,7 @@ export const DELETE = withWorkspace(
       },
     });
 
-    if (customer.avatar && isStored(customer.avatar)) {
+    if (isOwnStoredAvatar(customer.avatar, customer.id)) {
       storage.delete({ key: customer.avatar.replace(`${R2_URL}/`, "") });
     }
 

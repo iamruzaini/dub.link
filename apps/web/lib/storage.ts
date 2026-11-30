@@ -1,9 +1,7 @@
-import { isPrivateIp } from "@/lib/api/is-private-ip";
+import { safeFetchNode } from "@/lib/api/safe-fetch-node";
 import { assertSafeStorageKey } from "@/lib/storage/assert-safe-storage-key";
 import { OG_AVATAR_URL, R2_URL, fetchWithTimeout } from "@dub/utils";
 import { AwsClient } from "aws4fetch";
-import { promises as dns } from "dns";
-import { isIP } from "net";
 
 interface imageOptions {
   contentType?: string;
@@ -278,61 +276,10 @@ class StorageClient {
     }
   }
 
-  // Uses the same deny-list as `safeFetch` in `lib/api/safe-fetch.ts`.
-  private async assertSafeUrl(url: string): Promise<void> {
-    const { hostname, protocol } = new URL(url);
-
-    if (protocol !== "http:" && protocol !== "https:") {
-      throw new Error("Only http and https URLs are allowed.");
-    }
-
-    let address: string;
-    if (isIP(hostname) !== 0) {
-      address = hostname;
-    } else {
-      const result = await dns.lookup(hostname);
-      address = result.address;
-    }
-
-    if (isPrivateIp(address)) {
-      throw new Error("URL resolves to a private or internal IP address.");
-    }
-  }
-
+  // Each redirect hop and every resolved address are checked when the socket connects,
+  // so a DNS answer cannot change between the check and the connection.
   private async safeFetch(url: string): Promise<Response> {
-    const maxRedirects = 5;
-    let currentUrl = url;
-
-    for (
-      let redirectCount = 0;
-      redirectCount <= maxRedirects;
-      redirectCount++
-    ) {
-      await this.assertSafeUrl(currentUrl);
-
-      const response = await fetchWithTimeout(currentUrl, {
-        redirect: "manual",
-      });
-
-      if (response.ok) {
-        return response;
-      }
-
-      if (response.status >= 300 && response.status < 400) {
-        const location = response.headers.get("location");
-        if (!location) {
-          throw new Error("Redirect response missing location header");
-        }
-        currentUrl = new URL(location, currentUrl).href;
-        continue;
-      }
-
-      throw new Error(
-        `Failed to fetch URL: ${response.status} ${response.statusText}`,
-      );
-    }
-
-    throw new Error("Too many redirects");
+    return safeFetchNode(url);
   }
 
   private async urlToBlob(url: string, opts?: imageOptions): Promise<Blob> {
@@ -394,8 +341,26 @@ class StorageClient {
 
 export const storage = new StorageClient();
 
+// A stored URL must sit under its base at a path boundary. A plain prefix match
+// would also accept "https://dubassets.com.attacker.example/...".
+const isUnderBaseUrl = (url: string, base: string) => {
+  if (!url.startsWith(base)) {
+    return false;
+  }
+
+  const next = url.charAt(base.length);
+
+  return (
+    next === "" ||
+    next === "/" ||
+    next === "?" ||
+    next === "#" ||
+    base.endsWith("/")
+  );
+};
+
 export const isStored = (url: string) => {
-  return url.startsWith(R2_URL) || url.startsWith(OG_AVATAR_URL);
+  return isUnderBaseUrl(url, R2_URL) || isUnderBaseUrl(url, OG_AVATAR_URL);
 };
 
 export const isNotHostedImage = (imageString: string) => {

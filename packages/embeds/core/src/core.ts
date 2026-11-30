@@ -65,9 +65,15 @@ class DubEmbed {
     const iframe = createIframe(iframeUrl, token, this.options);
     container.appendChild(iframe);
 
-    // Listen the message from the iframe
+    // Accept messages only from this embed's iframe: its window and its origin.
+    const iframeOrigin = new URL(iframeUrl).origin;
+
     window.addEventListener("message", (e) => {
-      const { data, event } = e.data as IframeMessage;
+      if (e.source !== iframe.contentWindow || e.origin !== iframeOrigin) {
+        return;
+      }
+
+      const { data, event } = (e.data ?? {}) as IframeMessage;
 
       console.debug("[Dub] Iframe message", data);
 
@@ -82,7 +88,11 @@ class DubEmbed {
           break;
         case "PAGE_HEIGHT": {
           const container = document.getElementById(DUB_CONTAINER_ID);
-          if (container) container.style.height = `${data.height}px`;
+          const height = Number(data?.height);
+
+          if (container && Number.isFinite(height) && height >= 0) {
+            container.style.height = `${height}px`;
+          }
 
           break;
         }
