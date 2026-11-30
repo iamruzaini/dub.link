@@ -152,6 +152,23 @@ export const exchangeAuthCodeForToken = async (
     });
   }
 
+  // Consume the code before any token or installation exists. Two exchanges of
+  // the same code can both pass the reads above, but only the one whose delete
+  // removes the row may continue.
+  const { count: consumedCount } = await prisma.oAuthCode.deleteMany({
+    where: {
+      code,
+      clientId,
+    },
+  });
+
+  if (consumedCount !== 1) {
+    throw new DubApiError({
+      code: "bad_request",
+      message: "Authorization code has already been used",
+    });
+  }
+
   const accessToken = createToken({
     length: OAUTH_CONFIG.ACCESS_TOKEN_LENGTH,
     prefix: OAUTH_CONFIG.ACCESS_TOKEN_PREFIX,
@@ -200,13 +217,6 @@ export const exchangeAuthCodeForToken = async (
 
   waitUntil(
     Promise.all([
-      // Delete the code after it's been used
-      prisma.oAuthCode.delete({
-        where: {
-          code,
-        },
-      }),
-
       // Remove all existing tokens for this client
       prisma.restrictedToken.deleteMany({
         where: {

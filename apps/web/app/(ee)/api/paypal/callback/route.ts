@@ -1,5 +1,6 @@
 import { getSession } from "@/lib/auth";
 import { recomputePartnerPayoutState } from "@/lib/payouts/recompute-partner-payout-state";
+import { assertPaypalOAuthContextMatchesSession } from "@/lib/paypal/assert-oauth-context";
 import { paypalOAuthProvider } from "@/lib/paypal/oauth";
 import { prisma } from "@/lib/prisma";
 import { sendEmail } from "@dub/email";
@@ -40,10 +41,11 @@ export const GET = async (req: Request) => {
     const { token, contextId } =
       await paypalOAuthProvider.exchangeCodeForToken<string>(req);
 
-    await prisma.user.findUniqueOrThrow({
-      where: {
-        id: contextId,
-      },
+    // The state was issued to the partner user who started this link. Only
+    // that same signed-in user may complete it.
+    assertPaypalOAuthContextMatchesSession({
+      contextId,
+      sessionUserId: session.user.id,
     });
 
     const paypalUser = await paypalOAuthProvider.getUserInfo(

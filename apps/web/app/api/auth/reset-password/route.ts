@@ -1,6 +1,7 @@
 import { DubApiError, handleAndReturnErrorResponse } from "@/lib/api/errors";
 import { parseRequestBody } from "@/lib/api/utils";
 import { getIP } from "@/lib/api/utils/get-ip";
+import { hashToken } from "@/lib/auth/hash-token";
 import { hashPassword, validatePassword } from "@/lib/auth/password";
 import { prisma } from "@/lib/prisma";
 import { assertRateLimit } from "@/lib/upstash/assert-rate-limit";
@@ -23,10 +24,13 @@ export async function POST(req: NextRequest) {
       await parseRequestBody(req),
     );
 
+    // Tokens are stored as hashes, so look up the hash of the submitted token.
+    const hashedToken = await hashToken(token);
+
     // Find the token
     const tokenFound = await prisma.passwordResetToken.findFirst({
       where: {
-        token,
+        token: hashedToken,
         expires: {
           gte: new Date(),
         },
@@ -76,7 +80,7 @@ export async function POST(req: NextRequest) {
       // Delete the token
       prisma.passwordResetToken.deleteMany({
         where: {
-          token,
+          token: hashedToken,
         },
       }),
 

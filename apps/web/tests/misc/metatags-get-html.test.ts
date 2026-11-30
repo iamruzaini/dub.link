@@ -2,9 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-vi.mock("@/lib/api/safe-fetch", () => ({ safeFetch: vi.fn() }));
+vi.mock("@/lib/api/safe-fetch-node", () => ({ safeFetchNode: vi.fn() }));
 
-import { safeFetch } from "@/lib/api/safe-fetch";
+import { safeFetchNode } from "@/lib/api/safe-fetch-node";
 import { getHtml, MAX_HTML_BYTES } from "../../app/api/links/metatags/utils";
 
 const URL = "https://example.com/";
@@ -41,13 +41,13 @@ const htmlStream = (totalBytes: number, highWaterMark = 1) => {
 
 describe("getHtml response size limit", () => {
   beforeEach(() => {
-    vi.mocked(safeFetch).mockReset();
+    vi.mocked(safeFetchNode).mockReset();
     vi.spyOn(console, "warn").mockImplementation(() => {});
   });
 
   it("returns the HTML of a normal page up to the end of the head", async () => {
     const html = "<html><head><title>Dub</title></head><body>Hi</body></html>";
-    vi.mocked(safeFetch).mockResolvedValue(new Response(html));
+    vi.mocked(safeFetchNode).mockResolvedValue(new Response(html));
 
     await expect(getHtml(URL)).resolves.toBe(
       "<html><head><title>Dub</title></head>",
@@ -56,7 +56,7 @@ describe("getHtml response size limit", () => {
 
   it("returns a body of exactly the cap", async () => {
     const { stream } = htmlStream(MAX_HTML_BYTES);
-    vi.mocked(safeFetch).mockResolvedValue(new Response(stream));
+    vi.mocked(safeFetchNode).mockResolvedValue(new Response(stream));
 
     const html = await getHtml(URL);
     expect(html).toHaveLength(MAX_HTML_BYTES);
@@ -64,7 +64,7 @@ describe("getHtml response size limit", () => {
 
   it("returns only the first MAX_HTML_BYTES of a larger body and stops reading", async () => {
     const { stream, stats } = htmlStream(MAX_HTML_BYTES * 4);
-    vi.mocked(safeFetch).mockResolvedValue(new Response(stream));
+    vi.mocked(safeFetchNode).mockResolvedValue(new Response(stream));
 
     const html = await getHtml(URL);
     expect(html).toHaveLength(MAX_HTML_BYTES);
@@ -75,7 +75,7 @@ describe("getHtml response size limit", () => {
 
   it("does not trust a Content-Length header that is too large", async () => {
     const html = "<html><head><title>Dub</title></head>";
-    vi.mocked(safeFetch).mockResolvedValue(
+    vi.mocked(safeFetchNode).mockResolvedValue(
       new Response(html, {
         headers: { "content-length": String(MAX_HTML_BYTES * 10) },
       }),
@@ -112,7 +112,7 @@ describe("getHtml response size limit", () => {
       },
       { highWaterMark: 0 },
     );
-    vi.mocked(safeFetch).mockResolvedValue(new Response(stream));
+    vi.mocked(safeFetchNode).mockResolvedValue(new Response(stream));
 
     await expect(getHtml(URL)).resolves.toBe(
       "<html><head><title>Dub</title></head>",
@@ -132,7 +132,7 @@ describe("getHtml response size limit", () => {
         controller.close();
       },
     });
-    vi.mocked(safeFetch).mockResolvedValue(new Response(stream));
+    vi.mocked(safeFetchNode).mockResolvedValue(new Response(stream));
 
     await expect(getHtml(URL)).resolves.toBe(
       "<HTML><HEAD><TITLE>Dub</TITLE></HEAD>",
@@ -140,7 +140,7 @@ describe("getHtml response size limit", () => {
   });
 
   it("returns null for a Cloudflare challenge page", async () => {
-    vi.mocked(safeFetch).mockResolvedValue(
+    vi.mocked(safeFetchNode).mockResolvedValue(
       new Response("<html><head><title>Just a moment...</title></head>", {
         headers: { "cf-mitigated": "challenge" },
       }),
@@ -159,7 +159,7 @@ describe("getHtml response size limit", () => {
         controller.close();
       },
     });
-    vi.mocked(safeFetch).mockResolvedValue(new Response(stream));
+    vi.mocked(safeFetchNode).mockResolvedValue(new Response(stream));
 
     await expect(getHtml(URL)).resolves.toBe("<title>café 🔗</title>");
   });

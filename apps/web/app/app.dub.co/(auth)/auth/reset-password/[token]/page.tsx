@@ -1,3 +1,4 @@
+import { hashToken } from "@/lib/auth/hash-token";
 import { prisma } from "@/lib/prisma";
 import { ResetPasswordForm } from "@/ui/auth/reset-password-form";
 import { AuthLayout } from "@/ui/layout/auth-layout";
@@ -44,7 +45,7 @@ export default async function ResetPasswordPage(props: Props) {
 const isValidToken = async (token: string) => {
   const resetToken = await prisma.passwordResetToken.findUnique({
     where: {
-      token,
+      token: await hashToken(token),
       expires: {
         gte: new Date(),
       },
