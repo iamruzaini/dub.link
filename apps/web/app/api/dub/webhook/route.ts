@@ -22,8 +22,15 @@ export const POST = withAxiom(async (req: Request) => {
     return new Response("Invalid JSON body", { status: 400 });
   }
 
+  // Fail closed. Without a configured secret the HMAC key would be the literal "undefined".
+  const webhookSecret = process.env.DUB_WEBHOOK_SECRET;
+
+  if (!webhookSecret) {
+    return new Response("Webhook secret is not configured", { status: 500 });
+  }
+
   const computedSignature = crypto
-    .createHmac("sha256", `${process.env.DUB_WEBHOOK_SECRET}`)
+    .createHmac("sha256", webhookSecret)
     .update(JSON.stringify(body))
     .digest("hex");
 

@@ -1,6 +1,7 @@
 import { DubApiError } from "@/lib/api/errors";
 import { withSession } from "@/lib/auth";
 import { PASSWORD_RESET_TOKEN_EXPIRY } from "@/lib/auth/constants";
+import { hashToken } from "@/lib/auth/hash-token";
 import { prisma } from "@/lib/prisma";
 import { sendEmail } from "@dub/email";
 import ResetPasswordLink from "@dub/email/templates/reset-password-link";
@@ -29,10 +30,12 @@ export const POST = withSession(async ({ session }) => {
     });
   }
 
-  const { token } = await prisma.passwordResetToken.create({
+  // Only the hash is stored. The plaintext token exists only in the emailed link.
+  const token = randomBytes(32).toString("hex");
+  await prisma.passwordResetToken.create({
     data: {
       identifier: session.user.email,
-      token: randomBytes(32).toString("hex"),
+      token: await hashToken(token),
       expires: new Date(Date.now() + PASSWORD_RESET_TOKEN_EXPIRY * 1000),
     },
   });

@@ -6,7 +6,7 @@ const CACHE_KEY_PREFIX = "dubTokenCache";
 
 const tokenCacheItemSchema = z.object({
   id: z.string().nullish(),
-  expires: z.date().nullish(),
+  expires: z.coerce.date().nullish(),
   user: z.object({
     id: z.string(),
     name: z.string().nullable(),
@@ -53,11 +53,30 @@ class TokenCache {
   }
 
   async get({ hashedKey }: { hashedKey: string }) {
-    return await redis.get<TokenCacheItem>(this._createKey({ hashedKey }));
+    const cached = await redis.get<unknown>(this._createKey({ hashedKey }));
+
+    if (!cached) {
+      return null;
+    }
+
+    // The cache stores JSON, so dates come back as strings. Parse them back into
+    // Dates so expiry checks compare real times. A malformed entry is a cache miss.
+    const parsed = tokenCacheItemSchema.safeParse(cached);
+    return parsed.success ? parsed.data : null;
   }
 
   async delete({ hashedKey }: { hashedKey: string }) {
     return await redis.del(this._createKey({ hashedKey }));
+  }
+
+  async deleteMany({ hashedKeys }: { hashedKeys: string[] }) {
+    if (hashedKeys.length === 0) {
+      return;
+    }
+
+    return await redis.del(
+      ...hashedKeys.map((hashedKey) => this._createKey({ hashedKey })),
+    );
   }
 
   async expireMany({ hashedKeys }: { hashedKeys: string[] }) {

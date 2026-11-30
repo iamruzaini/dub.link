@@ -2,6 +2,7 @@ import { DubApiError } from "@/lib/api/errors";
 import { OAUTH_CONFIG } from "@/lib/api/oauth/constants";
 import { createToken } from "@/lib/api/oauth/utils";
 import { hashToken } from "@/lib/auth";
+import { tokenCache } from "@/lib/auth/token-cache";
 import { generateRandomName } from "@/lib/names";
 import { prisma } from "@/lib/prisma";
 import { timingSafeCompare } from "@/lib/webhook/timing-safe-compare";
@@ -90,6 +91,7 @@ export const refreshAccessToken = async (
       accessToken: {
         select: {
           id: true,
+          hashedKey: true,
           scopes: true,
         },
       },
@@ -196,6 +198,9 @@ export const refreshAccessToken = async (
       },
     }),
   ]);
+
+  // The old access token row is gone. Drop its cached copy so it stops working now.
+  await tokenCache.delete({ hashedKey: accessToken.hashedKey });
 
   // https://www.oauth.com/oauth2-servers/making-authenticated-requests/refreshing-an-access-token/
   return {

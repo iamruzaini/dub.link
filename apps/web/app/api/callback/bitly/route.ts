@@ -1,5 +1,6 @@
 import { DubApiError } from "@/lib/api/errors";
 import { getSession } from "@/lib/auth";
+import { assertOAuthInitiator } from "@/lib/integrations/assert-oauth-initiator";
 import { bitlyOAuthProvider } from "@/lib/integrations/bitly/oauth";
 import { prisma } from "@/lib/prisma";
 import { redis } from "@/lib/upstash";
@@ -21,10 +22,13 @@ export async function GET(req: Request) {
     const {
       token: response,
       contextId: { workspaceId, folderId },
+      initiatorId,
     } = await bitlyOAuthProvider.exchangeCodeForToken<{
       workspaceId: string;
       folderId?: string;
     }>(req);
+
+    assertOAuthInitiator({ initiatorId, sessionUserId: session.user.id });
 
     if (!response || response.includes("error")) {
       return NextResponse.redirect(APP_DOMAIN);

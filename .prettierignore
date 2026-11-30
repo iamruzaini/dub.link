@@ -3,3 +3,5 @@ pnpm-lock.yaml
 .next
 .turbo
 dist
+# Vendored third-party skill content, kept byte-identical to upstream (skills-lock.json)
+.claude/skills/security-audit/

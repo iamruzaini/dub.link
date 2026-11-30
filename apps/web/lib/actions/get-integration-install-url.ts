@@ -18,7 +18,7 @@ const schema = z.object({
 export const getIntegrationInstallUrl = authActionClient
   .inputSchema(schema)
   .action(async ({ ctx, parsedInput }) => {
-    const { workspace } = ctx;
+    const { workspace, user } = ctx;
     const { integrationSlug } = parsedInput;
 
     throwIfNoPermission({
@@ -29,11 +29,11 @@ export const getIntegrationInstallUrl = authActionClient
     let url: string | null = null;
 
     if (integrationSlug === "slack") {
-      url = await slackOAuthProvider.generateAuthUrl(workspace.id);
+      url = await slackOAuthProvider.generateAuthUrl(workspace.id, user.id);
     } else if (integrationSlug === "hubspot") {
-      url = await hubSpotOAuthProvider.generateAuthUrl(workspace.id);
+      url = await hubSpotOAuthProvider.generateAuthUrl(workspace.id, user.id);
     } else if (integrationSlug === "intercom") {
-      url = await intercomOAuthProvider.generateAuthUrl(workspace.id);
+      url = await intercomOAuthProvider.generateAuthUrl(workspace.id, user.id);
     } else if (integrationSlug === "google-ads") {
       if (!isGoogleAdsAllowedWorkspace(workspace.id)) {
         throw new Error(
@@ -41,7 +41,7 @@ export const getIntegrationInstallUrl = authActionClient
         );
       }
 
-      url = await googleAdsOAuthProvider.generateAuthUrl(workspace.id);
+      url = await googleAdsOAuthProvider.generateAuthUrl(workspace.id, user.id);
     } else {
       throw new Error("Invalid integration slug");
     }

@@ -1,5 +1,6 @@
 import { DubApiError } from "@/lib/api/errors";
 import { withWorkspace } from "@/lib/auth";
+import { tokenCache } from "@/lib/auth/token-cache";
 import { googleAdsInstalledWorkspaces } from "@/lib/integrations/google-ads/installed-workspaces";
 import { hubSpotOAuthProvider } from "@/lib/integrations/hubspot/oauth";
 import { slackOAuthProvider } from "@/lib/integrations/slack/oauth";
@@ -39,6 +40,13 @@ export const DELETE = withWorkspace(
       });
     }
 
+    // The installation's restricted tokens are deleted with it. Read their hashes
+    // first, so their cached copies can be dropped too.
+    const installationTokens = await prisma.restrictedToken.findMany({
+      where: { installationId: installation.id },
+      select: { hashedKey: true },
+    });
+
     const { integrationId } = await prisma.installedIntegration.delete({
       where: {
         id: installationId,
@@ -52,6 +60,10 @@ export const DELETE = withWorkspace(
           },
         },
       },
+    });
+
+    await tokenCache.deleteMany({
+      hashedKeys: installationTokens.map((token) => token.hashedKey),
     });
 
     waitUntil(

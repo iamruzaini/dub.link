@@ -29,10 +29,13 @@ export const createOAuthUrl = authActionClient
 
     if (provider === "bitly") {
       return {
-        url: await bitlyOAuthProvider.generateAuthUrl({
-          workspaceId: workspace.id,
-          ...(folderId ? { folderId } : {}),
-        }),
+        url: await bitlyOAuthProvider.generateAuthUrl(
+          {
+            workspaceId: workspace.id,
+            ...(folderId ? { folderId } : {}),
+          },
+          user.id,
+        ),
       };
     }
   });

@@ -1,5 +1,5 @@
 import { handleAndReturnErrorResponse } from "@/lib/api/errors";
-import { safeFetch } from "@/lib/api/safe-fetch";
+import { safeFetchNode } from "@/lib/api/safe-fetch-node";
 import { ratelimitOrThrow } from "@/lib/api/utils";
 import {
   getDomainQuerySchema,
@@ -8,7 +8,8 @@ import {
 import { getSearchParams, isIframeableFromHeaders } from "@dub/utils";
 import { NextRequest, NextResponse } from "next/server";
 
-export const runtime = "edge";
+// Node runtime, so the outbound fetch can check each resolved IP at connect time.
+export const runtime = "nodejs";
 
 export async function GET(req: NextRequest) {
   try {
@@ -18,7 +19,7 @@ export async function GET(req: NextRequest) {
 
     await ratelimitOrThrow(req, "iframeable");
 
-    const res = await safeFetch(url);
+    const res = await safeFetchNode(url);
     const iframeable = isIframeableFromHeaders({
       headers: res.headers,
       requestDomain: domain,

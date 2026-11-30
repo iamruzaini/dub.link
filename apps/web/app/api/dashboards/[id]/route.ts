@@ -1,5 +1,6 @@
 import { DubApiError } from "@/lib/api/errors";
 import { withWorkspace } from "@/lib/auth";
+import { verifyFolderAccess } from "@/lib/folder/permissions";
 import { prisma } from "@/lib/prisma";
 import {
   dashboardSchema,
@@ -29,11 +30,50 @@ const getDashboardOrThrow = async ({
   return dashboard;
 };
 
+// A dashboard sits in a folder directly, or through its link. Changing it needs the
+// same folder write permission that creating it needs (see POST /api/dashboards).
+const assertDashboardFolderAccess = async ({
+  dashboard,
+  workspace,
+  userId,
+}: {
+  dashboard: { folderId: string | null; linkId: string | null };
+  workspace: Parameters<typeof verifyFolderAccess>[0]["workspace"];
+  userId: string;
+}) => {
+  let folderId = dashboard.folderId;
+
+  if (!folderId && dashboard.linkId) {
+    const link = await prisma.link.findUnique({
+      where: { id: dashboard.linkId },
+      select: { folderId: true },
+    });
+    folderId = link?.folderId ?? null;
+  }
+
+  if (folderId) {
+    await verifyFolderAccess({
+      workspace,
+      userId,
+      folderId,
+      requiredPermission: "folders.links.write",
+    });
+  }
+};
+
 // PATCH /api/dashboards/[id] – update a dashboard
 export const PATCH = withWorkspace(
-  async ({ params, workspace, req }) => {
+  async ({ params, workspace, req, session }) => {
     const { id } = params;
-    await getDashboardOrThrow({ id, workspaceId: workspace.id });
+    const existingDashboard = await getDashboardOrThrow({
+      id,
+      workspaceId: workspace.id,
+    });
+    await assertDashboardFolderAccess({
+      dashboard: existingDashboard,
+      workspace,
+      userId: session.user.id,
+    });
 
     const body = await req.json();
     const data = updateDashboardBodySchema.parse(body);
@@ -54,9 +94,17 @@ export const PATCH = withWorkspace(
 
 // DELETE /api/dashboards/[id] – delete a dashboard
 export const DELETE = withWorkspace(
-  async ({ params, workspace }) => {
+  async ({ params, workspace, session }) => {
     const { id } = params;
-    await getDashboardOrThrow({ id, workspaceId: workspace.id });
+    const existingDashboard = await getDashboardOrThrow({
+      id,
+      workspaceId: workspace.id,
+    });
+    await assertDashboardFolderAccess({
+      dashboard: existingDashboard,
+      workspace,
+      userId: session.user.id,
+    });
 
     const dashboard = await prisma.dashboard.delete({
       where: {

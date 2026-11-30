@@ -26,11 +26,19 @@ export class OAuthProvider<T extends z.ZodSchema> {
   constructor(private provider: OAuthProviderConfig<T>) {}
 
   // Generate the authorization URL for the OAuth provider
-  async generateAuthUrl(contextId: string | Record<string, string>) {
+  async generateAuthUrl(
+    contextId: string | Record<string, string>,
+    initiatorId: string,
+  ) {
     const state = nanoid(16);
-    await redis.set(`${this.provider.redisStatePrefix}:${state}`, contextId, {
-      ex: 30 * 60,
-    });
+    const stateKey = `${this.provider.redisStatePrefix}:${state}`;
+
+    // The user who starts the flow is stored with the state. The callback then
+    // requires that the same user completes it.
+    await Promise.all([
+      redis.set(stateKey, contextId, { ex: 30 * 60 }),
+      redis.set(`${stateKey}:initiator`, initiatorId, { ex: 30 * 60 }),
+    ]);
 
     const searchParams = new URLSearchParams({
       client_id: this.provider.clientId,
@@ -46,17 +54,19 @@ export class OAuthProvider<T extends z.ZodSchema> {
   // Exchange the authorization code for a token
   async exchangeCodeForToken<K>(request: Request): Promise<{
     contextId: K;
+    initiatorId: string;
     token: z.infer<T>;
   }> {
     const { code, state } = codeExchangeSchema.parse(
       getSearchParams(request.url),
     );
 
-    const contextId = await redis.getdel<K>(
-      `${this.provider.redisStatePrefix}:${state}`,
-    );
+    const stateKey = `${this.provider.redisStatePrefix}:${state}`;
 
-    if (!contextId) {
+    const contextId = await redis.getdel<K>(stateKey);
+    const initiatorId = await redis.getdel<string>(`${stateKey}:initiator`);
+
+    if (!contextId || !initiatorId) {
       throw new Error(`[${this.provider.name}] Invalid or expired state.`);
     }
 
@@ -137,6 +147,7 @@ export class OAuthProvider<T extends z.ZodSchema> {
     return {
       token,
       contextId,
+      initiatorId,
     };
   }
 

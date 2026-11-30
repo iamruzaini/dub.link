@@ -9,6 +9,7 @@ import { APP_DOMAIN } from "@dub/utils";
 import { randomBytes } from "crypto";
 import { flattenValidationErrors } from "next-safe-action";
 import { PASSWORD_RESET_TOKEN_EXPIRY } from "../auth/constants";
+import { hashToken } from "../auth/hash-token";
 import { requestPasswordResetSchema } from "../zod/schemas/auth";
 import { throwIfAuthenticated } from "./auth/throw-if-authenticated";
 import { actionClient } from "./safe-action";
@@ -39,6 +40,8 @@ export const requestPasswordResetAction = actionClient
     }
 
     const token = randomBytes(32).toString("hex");
+    // Store only the hash, so a database read cannot be used to reset a password.
+    const hashedToken = await hashToken(token);
 
     // Run this sequentially to avoid race conditions
     await prisma.$transaction([
@@ -53,7 +56,7 @@ export const requestPasswordResetAction = actionClient
       prisma.passwordResetToken.create({
         data: {
           identifier: email,
-          token,
+          token: hashedToken,
           expires: new Date(Date.now() + PASSWORD_RESET_TOKEN_EXPIRY * 1000),
         },
       }),

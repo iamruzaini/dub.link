@@ -1,4 +1,4 @@
-import { safeFetch } from "@/lib/api/safe-fetch";
+import { safeFetchNode } from "@/lib/api/safe-fetch-node";
 import { recordMetatags } from "@/lib/upstash";
 import {
   linkPreviewImageBase64PrefixRegex,
@@ -61,7 +61,7 @@ const readHtmlHead = async (response: Response, maxBytes: number) => {
 
 export const getHtml = async (url: string) => {
   try {
-    const response = await safeFetch(url);
+    const response = await safeFetchNode(url);
 
     if (!response.ok) {
       // If we get a 406 or other error, check if it's a Cloudflare-protected site

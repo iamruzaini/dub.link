@@ -1,4 +1,5 @@
 import { withSession } from "@/lib/auth";
+import { tokenCache } from "@/lib/auth/token-cache";
 import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
 
@@ -36,5 +37,9 @@ export const DELETE = withSession(async ({ searchParams, session }) => {
       userId: session.user.id,
     },
   });
+
+  // Drop the cached copy now, so the revoked key stops working immediately.
+  await tokenCache.delete({ hashedKey: response.hashedKey });
+
   return NextResponse.json(response);
 });

@@ -1,6 +1,7 @@
 import { DubApiError, handleAndReturnErrorResponse } from "@/lib/api/errors";
 import { getSession } from "@/lib/auth";
 import { encrypt } from "@/lib/encryption";
+import { assertOAuthInitiator } from "@/lib/integrations/assert-oauth-initiator";
 import { installIntegration } from "@/lib/integrations/install";
 import { Intercom } from "@/lib/integrations/intercom/client";
 import { intercomOAuthProvider } from "@/lib/integrations/intercom/oauth";
@@ -40,8 +41,12 @@ export const GET = async (req: Request) => {
       });
     }
 
-    const { token, contextId: workspaceId } =
-      await intercomOAuthProvider.exchangeCodeForToken<string>(req);
+    const {
+      token,
+      contextId: workspaceId,
+      initiatorId,
+    } = await intercomOAuthProvider.exchangeCodeForToken<string>(req);
+    assertOAuthInitiator({ initiatorId, sessionUserId: session.user.id });
 
     workspace = await prisma.project.findUniqueOrThrow({
       where: {
