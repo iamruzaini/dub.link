@@ -18,11 +18,17 @@ class GoogleAdsOAuthProvider extends OAuthProvider<
     this.config = provider;
   }
 
-  async generateAuthUrl(contextId: string | Record<string, string>) {
+  async generateAuthUrl(
+    contextId: string | Record<string, string>,
+    initiatorId: string,
+  ) {
     const state = nanoid(16);
-    await redis.set(`${this.config.redisStatePrefix}:${state}`, contextId, {
-      ex: 30 * 60,
-    });
+    const stateKey = `${this.config.redisStatePrefix}:${state}`;
+
+    await Promise.all([
+      redis.set(stateKey, contextId, { ex: 30 * 60 }),
+      redis.set(`${stateKey}:initiator`, initiatorId, { ex: 30 * 60 }),
+    ]);
 
     const searchParams = new URLSearchParams({
       client_id: this.config.clientId,

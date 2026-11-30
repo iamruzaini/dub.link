@@ -1,5 +1,6 @@
 import { DubApiError, handleAndReturnErrorResponse } from "@/lib/api/errors";
 import { getSession } from "@/lib/auth";
+import { assertOAuthInitiator } from "@/lib/integrations/assert-oauth-initiator";
 import { encrypt } from "@/lib/encryption";
 import { HubSpotApi } from "@/lib/integrations/hubspot/api";
 import { HUBSPOT_DUB_CONTACT_PROPERTIES } from "@/lib/integrations/hubspot/constants";
@@ -37,8 +38,9 @@ export const GET = async (req: Request) => {
       });
     }
 
-    const { token, contextId: workspaceId } =
+    const { token, contextId: workspaceId, initiatorId } =
       await hubSpotOAuthProvider.exchangeCodeForToken<string>(req);
+      assertOAuthInitiator({ initiatorId, sessionUserId: session.user.id });
 
     workspace = await prisma.project.findUniqueOrThrow({
       where: {

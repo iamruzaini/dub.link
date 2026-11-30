@@ -32,7 +32,7 @@ export const createOAuthUrl = authActionClient
         url: await bitlyOAuthProvider.generateAuthUrl({
           workspaceId: workspace.id,
           ...(folderId ? { folderId } : {}),
-        }),
+        }, user.id),
       };
     }
   });

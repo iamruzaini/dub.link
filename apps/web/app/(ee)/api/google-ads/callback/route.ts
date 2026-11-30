@@ -1,5 +1,6 @@
 import { DubApiError, handleAndReturnErrorResponse } from "@/lib/api/errors";
 import { getSession } from "@/lib/auth";
+import { assertOAuthInitiator } from "@/lib/integrations/assert-oauth-initiator";
 import { encrypt } from "@/lib/encryption";
 import {
   GoogleAdsApi,
@@ -37,8 +38,9 @@ export const GET = async (req: Request) => {
       });
     }
 
-    const { token, contextId: workspaceId } =
+    const { token, contextId: workspaceId, initiatorId } =
       await googleAdsOAuthProvider.exchangeCodeForToken<string>(req);
+      assertOAuthInitiator({ initiatorId, sessionUserId: session.user.id });
 
     workspace = await prisma.project.findUniqueOrThrow({
       where: {

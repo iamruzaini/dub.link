@@ -37,7 +37,7 @@ export const generatePaypalOAuthUrl = authPartnerActionClient.action(
     await throwIfNegativeNetworkBalance(partner.id);
 
     return {
-      url: await paypalOAuthProvider.generateAuthUrl(user.id),
+      url: await paypalOAuthProvider.generateAuthUrl(user.id, user.id),
     };
   },
 );
