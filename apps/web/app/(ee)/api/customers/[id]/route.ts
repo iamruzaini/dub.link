@@ -24,7 +24,8 @@ const isR2Object = (url: string) => url.startsWith(`${R2_URL}/`);
 const isOwnStoredAvatar = (
   url: string | null | undefined,
   customerId: string,
-): url is string => !!url && url.startsWith(`${R2_URL}/customers/${customerId}/`);
+): url is string =>
+  !!url && url.startsWith(`${R2_URL}/customers/${customerId}/`);
 
 // GET /api/customers/:id – Get a customer by ID
 export const GET = withWorkspace(
@@ -84,7 +85,11 @@ export const PATCH = withWorkspace(
 
     const oldCustomerAvatar = customer.avatar;
 
-    if (avatar && isR2Object(avatar) && !isOwnStoredAvatar(avatar, customer.id)) {
+    if (
+      avatar &&
+      isR2Object(avatar) &&
+      !isOwnStoredAvatar(avatar, customer.id)
+    ) {
       throw new DubApiError({
         code: "bad_request",
         message: "The avatar URL is not a valid avatar for this customer.",

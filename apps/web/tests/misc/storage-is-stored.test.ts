@@ -1,5 +1,5 @@
-import { describe, expect, test, vi } from "vitest";
 import { R2_URL } from "@dub/utils";
+import { describe, expect, test, vi } from "vitest";
 
 // `server-only` is a Next.js build guard. It is not a runtime module under Vitest.
 vi.mock("server-only", () => ({}));

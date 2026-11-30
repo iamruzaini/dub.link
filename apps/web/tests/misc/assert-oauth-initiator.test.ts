@@ -1,5 +1,5 @@
-import { describe, expect, test } from "vitest";
 import { assertOAuthInitiator } from "@/lib/integrations/assert-oauth-initiator";
+import { describe, expect, test } from "vitest";
 
 describe("assertOAuthInitiator", () => {
   test("accepts a flow completed by the user who started it", () => {
@@ -10,7 +10,10 @@ describe("assertOAuthInitiator", () => {
 
   test("rejects a flow started by a different user", () => {
     expect(() =>
-      assertOAuthInitiator({ initiatorId: "user_attacker", sessionUserId: "user_owner" }),
+      assertOAuthInitiator({
+        initiatorId: "user_attacker",
+        sessionUserId: "user_owner",
+      }),
     ).toThrow("oauth_initiator_mismatch");
   });
 

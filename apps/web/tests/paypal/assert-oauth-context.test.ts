@@ -1,5 +1,5 @@
-import { describe, expect, test } from "vitest";
 import { assertPaypalOAuthContextMatchesSession } from "@/lib/paypal/assert-oauth-context";
+import { describe, expect, test } from "vitest";
 
 describe("assertPaypalOAuthContextMatchesSession", () => {
   test("accepts a state issued to the signed-in user", () => {

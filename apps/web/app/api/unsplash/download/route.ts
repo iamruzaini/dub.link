@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { unsplash } from "../utils";
 import { isUnsplashDownloadLocation } from "../is-download-location";
+import { unsplash } from "../utils";
 
 export async function POST(req: Request) {
   const { url } = await req.json();

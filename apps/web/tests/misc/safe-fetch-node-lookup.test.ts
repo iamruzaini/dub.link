@@ -1,5 +1,5 @@
-import { describe, expect, test, vi } from "vitest";
 import { safeLookup } from "@/lib/api/safe-fetch-node";
+import { describe, expect, test, vi } from "vitest";
 
 // `server-only` is a Next.js build guard. It is not a runtime module under Vitest.
 // vi.mock is hoisted above the imports, so this applies before the module loads.
